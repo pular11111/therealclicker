@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Alan Clicker</title>
+
+<style>
+:root {
+  --bg: #121212;
+  --text: white;
+  --card: #1e1e1e;
+}
+
+/* GLOBAL */
+body {
+  margin: 0;
+  font-family: Arial;
+  background: var(--bg);
+  color: var(--text);
+  text-align: center;
+  overflow: hidden;
+}
+
+/* HARD LOCK (IMPORTANT FIX) */
+#game,
+#shop,
+#leaderboardBox,
+#logoutBtn,
+#settings {
+  display: none;
+}
+
+/* BACKGROUND */
+#bgCanvas {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: -1;
+}
+
+/* LEADERBOARD */
+#leaderboardBox {
+  position: fixed;
+  top: 10px;
+  left: 10px;
+  background: var(--card);
+  padding: 15px;
+  border-radius: 10px;
+  width: 200px;
+  text-align: left;
+}
+
+/* LOGOUT */
+#logoutBtn {
+  position: fixed;
+  bottom: 10px;
+  left: 10px;
+}
+
+/* SHOP */
+#shop {
+  position: fixed;
+  right: 10px;
+  bottom: 10px;
+  background: var(--card);
+  padding: 15px;
+  border-radius: 10px;
+  width: 240px;
+  text-align: left;
+}
+
+/* AUTH */
+.container {
+  margin-top: 80px;
+}
+
+.card {
+  background: var(--card);
+  padding: 20px;
+  border-radius: 10px;
+  display: inline-block;
+}
+
+input {
+  padding: 8px;
+  margin: 5px;
+}
+
+button {
+  padding: 8px 14px;
+  margin: 5px;
+  border: none;
+  border-radius: 5px;
+  background: #00c853;
+  color: white;
+  cursor: pointer;
+}
+
+/* COOKIE */
+#cookie {
+  width: 350px;
+  cursor: pointer;
+  transition: 0.1s;
+}
+
+#cookie:active {
+  transform: scale(0.95);
+}
+
+/* SETTINGS */
+#settings {
+  position: fixed;
+  top: 0;
+  right: 0;
+  width: 300px;
+  height: 100%;
+  background: var(--card);
+  padding: 20px;
+}
+
+#themesMenu {
+  display: none;
+}
+</style>
+</head>
+
+<body>
+
+<canvas id="bgCanvas"></canvas>
+
+<div class="topbar">
+  <button onclick="toggleSettings()">⚙️</button>
+</div>
+
+<div id="leaderboardBox"></div>
+<button id="logoutBtn" onclick="logout()">Logout</button>
+
+<!-- LOGIN -->
+<div id="auth" class="container">
+  <div class="card">
+    <h2>Alan Clicker</h2>
+
+    <input id="loginUser" placeholder="Username"><br>
+    <input id="loginPass" type="password" placeholder="Password"><br>
+    <button onclick="login()">Login</button>
+
+    <br><br>
+
+    <input id="signupUser" placeholder="Username"><br>
+    <input id="signupPass" type="password" placeholder="Password"><br>
+    <button onclick="signup()">Sign Up</button>
+
+    <p id="msg"></p>
+  </div>
+</div>
+
+<!-- GAME -->
+<div id="game" class="container">
+  <h1>Alan Clicker 🍪</h1>
+  <h2 id="score">0</h2>
+
+  <img id="cookie" src="alan1basic.png" onclick="clickCookie()">
+</div>
+
+<!-- SHOP -->
+<div id="shop">
+  <h3>🛒 Powerups</h3>
+  <button id="upgradeBtn" onclick="buyUpgrade()">+2 Clicks (150)</button>
+  <p id="shopText">No upgrades</p>
+</div>
+
+<!-- SETTINGS -->
+<div id="settings">
+  <h2>Settings</h2>
+
+  <div id="mainSettings">
+    <button onclick="openThemes()">🎨 Themes</button>
+  </div>
+
+  <div id="themesMenu">
+    <h3>Themes</h3>
+    <button onclick="setTheme('dark')">Black</button>
+    <button onclick="setTheme('white')">White</button>
+    <button onclick="setTheme('blue')">Light Blue</button>
+    <button onclick="setTheme('grey')">Grey</button>
+
+    <br>
+    <button onclick="back()">⬅ Back</button>
+  </div>
+
+  <br>
+  <button onclick="toggleSettings()">Close</button>
+</div>
+
+<script>
+
+/* =====================
+   DATA
+===================== */
+let users = JSON.parse(localStorage.getItem("users") || "{}");
+
+let currentUser = null;
+let score = 0;
+let multiplier = 1;
+let upgradeLevel = 0;
+
+/* =====================
+   AUTH
+===================== */
+function signup() {
+  let u = signupUser.value.trim();
+  let p = signupPass.value;
+
+  if (!u || !p) return msg("Fill everything");
+  if (users[u]) return msg("Username taken");
+
+  users[u] = {
+    password: p,
+    score: 0,
+    mult: 1,
+    upgrade: 0
+  };
+
+  save();
+  msg("Account created!");
+}
+
+function login() {
+  let u = loginUser.value.trim();
+  let p = loginPass.value;
+
+  if (!users[u] || users[u].password !== p)
+    return msg("Wrong login");
+
+  currentUser = u;
+  score = users[u].score || 0;
+  multiplier = users[u].mult || 1;
+  upgradeLevel = users[u].upgrade || 0;
+
+  auth.style.display = "none";
+
+  game.style.display = "block";
+  shop.style.display = "block";
+  leaderboardBox.style.display = "block";
+  logoutBtn.style.display = "block";
+
+  updateAll();
+}
+
+/* =====================
+   CLICK SYSTEM
+===================== */
+function clickCookie() {
+  score += multiplier;
+  users[currentUser].score = score;
+  save();
+  updateAll();
+}
+
+/* =====================
+   SHOP (SCALING FIX)
+===================== */
+function buyUpgrade() {
+  let cost = 150 + (upgradeLevel * 150);
+
+  if (score < cost) return;
+
+  score -= cost;
+  upgradeLevel++;
+  multiplier += 2;
+
+  users[currentUser].score = score;
+  users[currentUser].mult = multiplier;
+  users[currentUser].upgrade = upgradeLevel;
+
+  save();
+  updateAll();
+}
+
+/* =====================
+   UI UPDATE
+===================== */
+function updateAll() {
+  scoreEl.innerText = score;
+
+  let cost = 150 + (upgradeLevel * 150);
+
+  upgradeBtn.innerText =
+    `+${2 * (upgradeLevel + 1)} Clicks (${cost})`;
+
+  shopText.innerText =
+    `Level ${upgradeLevel} | x${multiplier}`;
+
+  updateLeaderboard();
+}
+
+/* =====================
+   LEADERBOARD
+===================== */
+function updateLeaderboard() {
+  let sorted = Object.entries(users)
+    .sort((a,b)=>b[1].score - a[1].score)
+    .slice(0,5);
+
+  leaderboardBox.innerHTML =
+    "<b>🏆 Leaderboard</b><br>" +
+    sorted.map((u,i)=>
+      `${i+1}. ${u[0]} - ${u[1].score}`
+    ).join("<br>");
+}
+
+/* =====================
+   SETTINGS
+===================== */
+function toggleSettings() {
+  if (!currentUser) return;
+
+  settings.style.display =
+    settings.style.display === "none" ? "block" : "none";
+
+  mainSettings.style.display = "block";
+  themesMenu.style.display = "none";
+}
+
+function openThemes() {
+  mainSettings.style.display = "none";
+  themesMenu.style.display = "block";
+}
+
+function back() {
+  mainSettings.style.display = "block";
+  themesMenu.style.display = "none";
+}
+
+/* THEMES */
+function setTheme(t) {
+  if (t==="dark") setColors("#121212","white","#1e1e1e","white");
+  if (t==="white") setColors("white","black","#eee","black");
+  if (t==="blue") setColors("#cce7ff","black","#99ccff","white");
+  if (t==="grey") setColors("#2e2e2e","white","#444","white");
+}
+
+let dotColor = "white";
+
+function setColors(bg,text,card,dots) {
+  document.documentElement.style.setProperty("--bg", bg);
+  document.documentElement.style.setProperty("--text", text);
+  document.documentElement.style.setProperty("--card", card);
+  dotColor = dots;
+}
+
+/* =====================
+   UTIL
+===================== */
+function save() {
+  localStorage.setItem("users", JSON.stringify(users));
+}
+
+function msg(t) {
+  document.getElementById("msg").innerText = t;
+}
+
+function logout() {
+  location.reload();
+}
+
+/* =====================
+   ELEMENTS
+===================== */
+const scoreEl = document.getElementById("score");
+const leaderboardBox = document.getElementById("leaderboardBox");
+const upgradeBtn = document.getElementById("upgradeBtn");
+const shopText = document.getElementById("shopText");
+
+/* =====================
+   BACKGROUND DOTS
+===================== */
+const canvas = document.getElementById("bgCanvas");
+const ctx = canvas.getContext("2d");
+
+function resize(){
+  canvas.width = innerWidth;
+  canvas.height = innerHeight;
+}
+resize();
+window.addEventListener("resize", resize);
+
+let dots = [];
+
+for (let i=0;i<80;i++){
+  dots.push({
+    x:Math.random()*innerWidth,
+    y:Math.random()*innerHeight,
+    vx:(Math.random()-0.5),
+    vy:(Math.random()-0.5),
+    r:2
+  });
+}
+
+function animate(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle = dotColor;
+
+  for (let d of dots){
+    d.x += d.vx;
+    d.y += d.vy;
+
+    if(d.x<0||d.x>canvas.width) d.vx*=-1;
+    if(d.y<0||d.y>canvas.height) d.vy*=-1;
+
+    ctx.beginPath();
+    ctx.arc(d.x,d.y,d.r,0,Math.PI*2);
+    ctx.fill();
+  }
+
+  requestAnimationFrame(animate);
+}
+
+animate();
+
+</script>
+</body>
+</html>
